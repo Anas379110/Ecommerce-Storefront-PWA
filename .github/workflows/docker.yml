@@ -1,0 +1,33 @@
+name: Docker
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t storefront-check .
+      - run: |
+          set -euo pipefail
+          docker run -d --name storefront -p 127.0.0.1:10000:10000 storefront-check
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then docker ps -a; docker logs storefront; fi
+            docker rm -f storefront
+            exit "$status"
+          }
+          trap cleanup EXIT
+          healthy=false
+          for attempt in $(seq 1 25); do
+            if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:10000/health -o /tmp/storefront-health.json && grep -Fq '"status":"ok"' /tmp/storefront-health.json; then healthy=true; break; fi
+            sleep 1
+          done
+          test "$healthy" = true
+          curl --fail --silent --show-error --max-time 5 http://127.0.0.1:10000/manifest.webmanifest -o /tmp/storefront-manifest.json
+          grep -Fq '"display":"standalone"' /tmp/storefront-manifest.json
+          curl --fail --silent --show-error --max-time 5 http://127.0.0.1:10000/icons/icon-192.png -o /tmp/storefront-icon.png
+          file /tmp/storefront-icon.png | grep -F 'PNG image data, 192 x 192'

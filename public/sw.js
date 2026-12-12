@@ -1,4 +1,4 @@
-const shell='field-shell-v1', assets='field-assets-v1', catalog='field-catalog-v1';
+const shell='field-shell-v2', assets='field-assets-v2', catalog='field-catalog-v2';
 const known=[shell,assets,catalog];
 async function cacheResponse(name,request,response,cap){if(!response.ok||response.type==='opaque')return;const cache=await caches.open(name);await cache.put(request,response);const keys=await cache.keys();await Promise.all(keys.slice(0,Math.max(0,keys.length-cap)).map(key=>cache.delete(key)));}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
@@ -11,7 +11,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=aw
 self.addEventListener('fetch',e=>{
  const req=e.request;if(req.method!=='GET')return;const u=new URL(req.url);if(u.origin!==location.origin)return;
  if(req.mode==='navigate'&&u.pathname==='/'){e.respondWith((async()=>{try{return await fetch(req);}catch{return (await caches.open(shell)).match('/').then(res=>res??Response.error());}})());return;}
- if(u.pathname==='/api/catalog'){e.respondWith((async()=>{try{const res=await fetch(req);if(res.ok){try{await cacheResponse(catalog,req,res.clone(),32);}catch{}}return res;}catch{return (await caches.open(catalog)).match(req).then(res=>res??Response.json({error:'Not cached'},{status:503}));}})());return;}
+ if(u.pathname==='/api/catalog'){e.respondWith((async()=>{try{const res=await fetch(req);if(res.ok){try{await cacheResponse(catalog,req,res.clone(),32);}catch{}}return res;}catch{return (await caches.open(catalog)).match(req).then(res=>res??Response.json({error:'Not cached'},{status:503,headers:{'X-Storefront-Offline':'1'}}));}})());return;}
  if(u.pathname.startsWith('/_next/static/')||u.pathname.startsWith('/icons/')||u.pathname==='/manifest.webmanifest'){e.respondWith((async()=>{const c=await caches.open(assets);return (await c.match(req))??await fetch(req);})());}
 });
 self.addEventListener('push',e=>{let lang='en';try{if(e.data?.json()?.locale==='ar')lang='ar';}catch{}e.waitUntil(self.registration.showNotification(lang==='ar'?'فورم آند فيلد':'Form & Field',{body:lang==='ar'?'تم تفعيل إشعارات المتجر على هذا الجهاز.':'Storefront notifications are enabled on this device.',lang,dir:lang==='ar'?'rtl':'ltr',tag:'storefront-notifications',icon:'/icons/icon-192.png'}));});
